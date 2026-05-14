@@ -44,6 +44,189 @@ void PrintLog(const char *msg, ...)
     }
 }
 
+#define SETTINGS_ROW_COUNT (9)
+
+static const int kScreenWidthChoices[]   = { 320, 424, 480, 560 };
+static const int kScreenWidthChoiceCount = 4;
+static bool settingsDirty                = false;
+
+static int FindScreenWidthIndex()
+{
+    for (int i = 0; i < kScreenWidthChoiceCount; ++i)
+        if (kScreenWidthChoices[i] == SCREEN_XSIZE_CONFIG)
+            return i;
+    return 1; // fallback to 424
+}
+
+static const char *ScalingModeName(int m)
+{
+    switch (m) {
+        case 0: return "NEAREST";
+        case 1: return "INTEGER";
+        case 2: return "SHARP";
+        case 3: return "BILINEAR";
+        default: return "?";
+    }
+}
+
+static const char *LanguageName(int l)
+{
+    switch (l) {
+        case RETRO_EN: return "ENGLISH";
+        case RETRO_FR: return "FRANCAIS";
+        case RETRO_IT: return "ITALIANO";
+        case RETRO_DE: return "DEUTSCH";
+        case RETRO_ES: return "ESPANOL";
+        case RETRO_JP: return "JAPANESE";
+        default: return "?";
+    }
+}
+
+static const char *SpindashName(int c)
+{
+    switch (c) {
+        case -1: return "AUTO";
+        case 0: return "SONIC 2";
+        case 1: return "SONIC CD";
+        default: return "?";
+    }
+}
+
+static void FormatSettingRow(int row, char *out)
+{
+    switch (row) {
+        case 0: sprintf(out, "WINDOW SCALE:    %dX", Engine.windowScale); break;
+        case 1: sprintf(out, "FULLSCREEN:      %s", Engine.isFullScreen ? "ON" : "OFF"); break;
+        case 2: sprintf(out, "BORDERLESS:      %s", Engine.borderless ? "ON" : "OFF"); break;
+        case 3: sprintf(out, "SCALING MODE:    %s", ScalingModeName(Engine.scalingMode)); break;
+        case 4: sprintf(out, "SCREEN WIDTH:    %d*", SCREEN_XSIZE_CONFIG); break;
+        case 5: sprintf(out, "BGM VOLUME:      %d%%", bgmVolume); break;
+        case 6: sprintf(out, "SFX VOLUME:      %d%%", sfxVolume); break;
+        case 7: sprintf(out, "SPINDASH STYLE:  %s", SpindashName(controlMode)); break;
+        case 8: sprintf(out, "LANGUAGE:        %s", LanguageName(Engine.language)); break;
+        default: out[0] = 0; break;
+    }
+}
+
+static void ApplySettingDelta(int row, int delta)
+{
+    settingsDirty = true;
+    switch (row) {
+        case 0:
+            Engine.windowScale += delta;
+            if (Engine.windowScale < 1) Engine.windowScale = 6;
+            if (Engine.windowScale > 6) Engine.windowScale = 1;
+            ApplyWindowScale();
+            break;
+        case 1:
+            Engine.isFullScreen ^= 1;
+            SetFullScreen(Engine.isFullScreen);
+            Engine.startFullScreen = Engine.isFullScreen;
+            break;
+        case 2:
+            if (Engine.isFullScreen) break;
+            SetBorderless(!Engine.borderless);
+            break;
+        case 3:
+            Engine.scalingMode = (Engine.scalingMode + delta + 4) % 4;
+            break;
+        case 4: {
+            int i = FindScreenWidthIndex();
+            i = (i + delta + kScreenWidthChoiceCount) % kScreenWidthChoiceCount;
+            SCREEN_XSIZE_CONFIG = kScreenWidthChoices[i];
+            break;
+        }
+        case 5:
+            bgmVolume += delta * 5;
+            if (bgmVolume < 0) bgmVolume = 0;
+            if (bgmVolume > MAX_VOLUME) bgmVolume = MAX_VOLUME;
+            break;
+        case 6:
+            sfxVolume += delta * 5;
+            if (sfxVolume < 0) sfxVolume = 0;
+            if (sfxVolume > MAX_VOLUME) sfxVolume = MAX_VOLUME;
+            break;
+        case 7:
+            controlMode += delta;
+            if (controlMode < -1) controlMode = 1;
+            if (controlMode > 1) controlMode = -1;
+            break;
+        case 8:
+            Engine.language = (Engine.language + delta + 6) % 6;
+            break;
+        default: break;
+    }
+}
+
+static void BuildSettingsMenu(int initialSelection)
+{
+    SetupTextMenu(&gameMenu[0], 0);
+    AddTextMenuEntry(&gameMenu[0], "SETTINGS");
+    gameMenu[0].alignment        = 2;
+    gameMenu[0].selectionCount   = 0;
+    gameMenu[0].selection1       = 0;
+    gameMenu[0].selection2       = 0;
+
+    SetupTextMenu(&gameMenu[1], 0);
+    char buffer[0x80];
+    for (int r = 0; r < SETTINGS_ROW_COUNT; ++r) {
+        FormatSettingRow(r, buffer);
+        AddTextMenuEntry(&gameMenu[1], buffer);
+    }
+    gameMenu[1].alignment        = 1;
+    gameMenu[1].selectionCount   = 1;
+    gameMenu[1].selection1       = initialSelection;
+    gameMenu[1].visibleRowCount  = 0;
+    gameMenu[1].visibleRowOffset = 0;
+    gameMenu[1].timer            = 0;
+    settingsDirty                = false;
+}
+
+static void RefreshSettingsRow(int row)
+{
+    char buffer[0x80];
+    FormatSettingRow(row, buffer);
+    EditTextMenuEntry(&gameMenu[1], buffer, row);
+}
+
+static void BuildMainDevMenu(int initialSelection)
+{
+    SetupTextMenu(&gameMenu[0], 0);
+    AddTextMenuEntry(&gameMenu[0], "RETRO ENGINE DEV MENU");
+    AddTextMenuEntry(&gameMenu[0], " ");
+    char version[0x80];
+    StrCopy(version, Engine.gameWindowText);
+    StrAdd(version, " Version");
+    AddTextMenuEntry(&gameMenu[0], version);
+    AddTextMenuEntry(&gameMenu[0], Engine.gameVersion);
+#ifdef RETRO_DEV_EXTRA
+    AddTextMenuEntry(&gameMenu[0], RETRO_DEV_EXTRA);
+#else
+    AddTextMenuEntry(&gameMenu[0], " ");
+#endif
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], "START GAME");      // selection2 == 9
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], "STAGE SELECT");    // selection2 == 11
+    AddTextMenuEntry(&gameMenu[0], " ");
+    AddTextMenuEntry(&gameMenu[0], "SETTINGS");        // selection2 == 13
+    AddTextMenuEntry(&gameMenu[0], " ");
+#if RETRO_USE_MOD_LOADER
+    AddTextMenuEntry(&gameMenu[0], "MODS");            // selection2 == 15
+    AddTextMenuEntry(&gameMenu[0], " ");
+#endif
+    AddTextMenuEntry(&gameMenu[0], "EXIT GAME");       // last
+    gameMenu[0].alignment        = 2;
+    gameMenu[0].selectionCount   = 2;
+    gameMenu[0].selection1       = 0;
+    gameMenu[0].selection2       = initialSelection;
+    gameMenu[1].visibleRowCount  = 0;
+    gameMenu[1].visibleRowOffset = 0;
+}
+
 void InitDevMenu()
 {
 #if RETRO_USE_MOD_LOADER
@@ -70,38 +253,7 @@ void InitDevMenu()
     SetPaletteEntry(-1, 0xF0, 0x00, 0x00, 0x00);
     SetPaletteEntry(-1, 0xFF, 0xFF, 0xFF, 0xFF);
     stageMode = DEVMENU_MAIN;
-    SetupTextMenu(&gameMenu[0], 0);
-    AddTextMenuEntry(&gameMenu[0], "RETRO ENGINE DEV MENU");
-    AddTextMenuEntry(&gameMenu[0], " ");
-    char version[0x80];
-    StrCopy(version, Engine.gameWindowText);
-    StrAdd(version, " Version");
-    AddTextMenuEntry(&gameMenu[0], version);
-    AddTextMenuEntry(&gameMenu[0], Engine.gameVersion);
-#ifdef RETRO_DEV_EXTRA
-    AddTextMenuEntry(&gameMenu[0], RETRO_DEV_EXTRA);
-#else
-    AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-    AddTextMenuEntry(&gameMenu[0], " ");
-    AddTextMenuEntry(&gameMenu[0], " ");
-    AddTextMenuEntry(&gameMenu[0], " ");
-    AddTextMenuEntry(&gameMenu[0], " ");
-    AddTextMenuEntry(&gameMenu[0], "START GAME");
-    AddTextMenuEntry(&gameMenu[0], " ");
-    AddTextMenuEntry(&gameMenu[0], "STAGE SELECT");
-    AddTextMenuEntry(&gameMenu[0], " ");
-#if RETRO_USE_MOD_LOADER
-    AddTextMenuEntry(&gameMenu[0], "MODS");
-    AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-    AddTextMenuEntry(&gameMenu[0], "EXIT GAME");
-    gameMenu[0].alignment        = 2;
-    gameMenu[0].selectionCount   = 2;
-    gameMenu[0].selection1       = 0;
-    gameMenu[0].selection2       = 9;
-    gameMenu[1].visibleRowCount  = 0;
-    gameMenu[1].visibleRowOffset = 0;
+    BuildMainDevMenu(9);
     if (renderType == RENDER_HW) {
         Engine.highResMode = false;
         render3DEnabled    = false;
@@ -209,7 +361,7 @@ void ProcessStageSelect()
             if (keyPress.up)
                 gameMenu[0].selection2 -= 2;
 
-            int count = 13;
+            int count = 15;
 #if RETRO_USE_MOD_LOADER
             count += 2;
 #endif
@@ -243,8 +395,12 @@ void ProcessStageSelect()
                     gameMenu[1].selection1     = 0;
                     stageMode                  = DEVMENU_PLAYERSEL;
                 }
-#if RETRO_USE_MOD_LOADER
                 else if (gameMenu[0].selection2 == 13) {
+                    BuildSettingsMenu(0);
+                    stageMode = DEVMENU_SETTINGS;
+                }
+#if RETRO_USE_MOD_LOADER
+                else if (gameMenu[0].selection2 == 15) {
                     SetupTextMenu(&gameMenu[0], 0);
                     AddTextMenuEntry(&gameMenu[0], "MOD LIST");
                     SetupTextMenu(&gameMenu[1], 0);
@@ -326,38 +482,7 @@ void ProcessStageSelect()
             }
             else if (keyPress.B) {
                 stageMode = DEVMENU_MAIN;
-                SetupTextMenu(&gameMenu[0], 0);
-                AddTextMenuEntry(&gameMenu[0], "RETRO ENGINE DEV MENU");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                char version[0x80];
-                StrCopy(version, Engine.gameWindowText);
-                StrAdd(version, " Version");
-                AddTextMenuEntry(&gameMenu[0], version);
-                AddTextMenuEntry(&gameMenu[0], Engine.gameVersion);
-#ifdef RETRO_DEV_EXTRA
-                AddTextMenuEntry(&gameMenu[0], RETRO_DEV_EXTRA);
-#else
-                AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], "START GAME");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], "STAGE SELECT");
-                AddTextMenuEntry(&gameMenu[0], " ");
-#if RETRO_USE_MOD_LOADER
-                AddTextMenuEntry(&gameMenu[0], "MODS");
-                AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-                AddTextMenuEntry(&gameMenu[0], "EXIT GAME");
-                gameMenu[0].alignment        = 2;
-                gameMenu[0].selectionCount   = 2;
-                gameMenu[0].selection1       = 0;
-                gameMenu[0].selection2       = 9;
-                gameMenu[1].visibleRowCount  = 0;
-                gameMenu[1].visibleRowOffset = 0;
+                BuildMainDevMenu(9);
             }
             break;
         }
@@ -511,38 +636,7 @@ void ProcessStageSelect()
             DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 72);
             if (keyPress.start || keyPress.A) {
                 stageMode = DEVMENU_MAIN;
-                SetupTextMenu(&gameMenu[0], 0);
-                AddTextMenuEntry(&gameMenu[0], "RETRO ENGINE DEV MENU");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                char version[0x80];
-                StrCopy(version, Engine.gameWindowText);
-                StrAdd(version, " Version");
-                AddTextMenuEntry(&gameMenu[0], version);
-                AddTextMenuEntry(&gameMenu[0], Engine.gameVersion);
-#ifdef RETRO_DEV_EXTRA
-                AddTextMenuEntry(&gameMenu[0], RETRO_DEV_EXTRA);
-#else
-                AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], "START GAME");
-                AddTextMenuEntry(&gameMenu[0], " ");
-                AddTextMenuEntry(&gameMenu[0], "STAGE SELECT");
-                AddTextMenuEntry(&gameMenu[0], " ");
-#if RETRO_USE_MOD_LOADER
-                AddTextMenuEntry(&gameMenu[0], "MODS");
-                AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-                AddTextMenuEntry(&gameMenu[0], "EXIT GAME");
-                gameMenu[0].alignment        = 2;
-                gameMenu[0].selectionCount   = 2;
-                gameMenu[0].selection1       = 0;
-                gameMenu[0].selection2       = 9;
-                gameMenu[1].visibleRowCount  = 0;
-                gameMenu[1].visibleRowOffset = 0;
+                BuildMainDevMenu(9);
             }
             else if (keyPress.B) {
                 ClearGraphicsData();
@@ -681,36 +775,7 @@ void ProcessStageSelect()
                 }
                 else {
                     stageMode = DEVMENU_MAIN;
-                    SetupTextMenu(&gameMenu[0], 0);
-                    AddTextMenuEntry(&gameMenu[0], "RETRO ENGINE DEV MENU");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    char version[0x80];
-                    StrCopy(version, Engine.gameWindowText);
-                    StrAdd(version, " Version");
-                    AddTextMenuEntry(&gameMenu[0], version);
-                    AddTextMenuEntry(&gameMenu[0], Engine.gameVersion);
-#ifdef RETRO_DEV_EXTRA
-                    AddTextMenuEntry(&gameMenu[0], RETRO_DEV_EXTRA);
-#else
-                    AddTextMenuEntry(&gameMenu[0], " ");
-#endif
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], "START GAME");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], "STAGE SELECT");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], "MODS");
-                    AddTextMenuEntry(&gameMenu[0], " ");
-                    AddTextMenuEntry(&gameMenu[0], "EXIT GAME");
-                    gameMenu[0].alignment = 2;
-                    gameMenu[0].selectionCount = 2;
-                    gameMenu[0].selection1 = 0;
-                    gameMenu[0].selection2 = 9;
-                    gameMenu[1].visibleRowCount = 0;
-                    gameMenu[1].visibleRowOffset = 0;
+                    BuildMainDevMenu(9);
                 }
             }
 
@@ -719,6 +784,40 @@ void ProcessStageSelect()
             break;
         }
 #endif
+
+        case DEVMENU_SETTINGS: // Settings
+        {
+            if (keyPress.down) {
+                gameMenu[1].selection1++;
+                if (gameMenu[1].selection1 >= SETTINGS_ROW_COUNT)
+                    gameMenu[1].selection1 = 0;
+            }
+            if (keyPress.up) {
+                gameMenu[1].selection1--;
+                if (gameMenu[1].selection1 < 0)
+                    gameMenu[1].selection1 = SETTINGS_ROW_COUNT - 1;
+            }
+            gameMenu[1].selection2 = gameMenu[1].selection1;
+
+            int delta = 0;
+            if (keyPress.right || keyPress.A || keyPress.start) delta = 1;
+            else if (keyPress.left) delta = -1;
+            if (delta != 0) {
+                ApplySettingDelta(gameMenu[1].selection1, delta);
+                RefreshSettingsRow(gameMenu[1].selection1);
+            }
+
+            DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 40);
+            DrawTextMenu(&gameMenu[1], SCREEN_CENTERX - 96, 72);
+
+            if (keyPress.B) {
+                if (settingsDirty)
+                    WriteSettings();
+                stageMode = DEVMENU_MAIN;
+                BuildMainDevMenu(13);
+            }
+            break;
+        }
 
         default: break;
     }

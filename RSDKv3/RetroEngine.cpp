@@ -40,9 +40,14 @@ bool ProcessEvents()
             case SDL_WINDOWEVENT:
                 switch (Engine.sdlEvents.window.event) {
                     case SDL_WINDOWEVENT_MAXIMIZED: {
-                        SDL_RestoreWindow(Engine.window);
-                        SDL_SetWindowFullscreen(Engine.window, SDL_WINDOW_FULLSCREEN_DESKTOP);
                         Engine.isFullScreen = true;
+                        SetFullScreen(true);
+                        break;
+                    }
+                    case SDL_WINDOWEVENT_SIZE_CHANGED:
+                    case SDL_WINDOWEVENT_RESIZED: {
+                        SDL_GetWindowSize(Engine.window, &Engine.windowXSize, &Engine.windowYSize);
+                        SetScreenDimensions(SCREEN_XSIZE, SCREEN_YSIZE, Engine.windowXSize, Engine.windowYSize);
                         break;
                     }
                     case SDL_WINDOWEVENT_CLOSE: Engine.gameMode = ENGINE_EXITGAME; return false;
@@ -198,6 +203,30 @@ bool ProcessEvents()
                     case SDLK_F4:
                         Engine.isFullScreen ^= 1;
                         SetFullScreen(Engine.isFullScreen);
+                        break;
+
+                    case SDLK_b:
+                        if (Engine.sdlEvents.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) {
+                            if (!Engine.isFullScreen)
+                                SetBorderless(!Engine.borderless);
+                        }
+                        break;
+
+                    case SDLK_EQUALS:
+                    case SDLK_PLUS:
+                    case SDLK_KP_PLUS:
+                        if (Engine.sdlEvents.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) {
+                            Engine.windowScale++;
+                            ApplyWindowScale();
+                        }
+                        break;
+
+                    case SDLK_MINUS:
+                    case SDLK_KP_MINUS:
+                        if (Engine.sdlEvents.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) {
+                            Engine.windowScale--;
+                            ApplyWindowScale();
+                        }
                         break;
 
                     case SDLK_F5:

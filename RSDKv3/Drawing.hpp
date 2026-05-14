@@ -139,6 +139,8 @@ void FlipScreenVideo();
 void ReleaseRenderDevice();
 
 void SetFullScreen(bool fs);
+void SetBorderless(bool b);
+void ApplyWindowScale();
 
 void GenerateBlendLookupTable();
 

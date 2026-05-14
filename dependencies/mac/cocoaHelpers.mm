@@ -5,20 +5,31 @@
 #include "cocoaHelpers.hpp"
 #include <sys/stat.h>
 
+static BOOL folderHoldsGameData(NSString* folder)
+{
+    NSFileManager* fm = NSFileManager.defaultManager;
+    return [fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"Data.rsdk"]] ||
+           [fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"data.rsdk"]] ||
+           [fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"Data"]] ||
+           [fm fileExistsAtPath:[folder stringByAppendingPathComponent:@"settings.ini"]];
+}
+
 void getResourcesPath(char* buffer, int bufferSize)
 {
     @autoreleasepool
     {
         NSString* appFolder = [NSBundle.mainBundle.bundlePath stringByDeletingLastPathComponent];
-        NSString* dataFile = [appFolder stringByAppendingString:@"/Data.rsdk"];
-        NSString* dataFolder = [appFolder stringByAppendingString:@"/Data"];
-        NSString* settingsFile = [appFolder stringByAppendingString:@"/settings.ini"];
-        if([NSFileManager.defaultManager fileExistsAtPath:dataFile] ||
-           [NSFileManager.defaultManager fileExistsAtPath:settingsFile] ||
-           [NSFileManager.defaultManager fileExistsAtPath:dataFolder]){
+        if (folderHoldsGameData(appFolder)) {
             [appFolder getCString:buffer maxLength:bufferSize encoding:NSUTF8StringEncoding];
             return;
         }
+
+        NSString* bundleResources = NSBundle.mainBundle.resourcePath;
+        if (bundleResources && folderHoldsGameData(bundleResources)) {
+            [bundleResources getCString:buffer maxLength:bufferSize encoding:NSUTF8StringEncoding];
+            return;
+        }
+
         NSArray *paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES);
         NSString *applicationSupportDirectory = [paths firstObject];
         NSString* gameData = [applicationSupportDirectory stringByAppendingString:@"/RSDKv3"];

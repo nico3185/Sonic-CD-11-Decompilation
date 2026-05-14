@@ -153,7 +153,7 @@ int InitRenderDevice()
     viewOffsetY    = 0;
 
     Engine.window = SDL_CreateWindow(gameTitle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SCREEN_XSIZE * Engine.windowScale,
-                                     SCREEN_YSIZE * Engine.windowScale, SDL_WINDOW_ALLOW_HIGHDPI | flags);
+                                     SCREEN_YSIZE * Engine.windowScale, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | flags);
 #if !RETRO_USING_OPENGL
     Engine.renderer = SDL_CreateRenderer(Engine.window, -1, SDL_RENDERER_ACCELERATED);
 #endif
@@ -1139,6 +1139,33 @@ void SetFullScreen(bool fs)
 #endif
 #endif
     }
+}
+
+void SetBorderless(bool b)
+{
+#if RETRO_USING_SDL2
+    if (!Engine.window)
+        return;
+    Engine.borderless = b;
+    if (Engine.isFullScreen)
+        return;
+    SDL_SetWindowBordered(Engine.window, b ? SDL_FALSE : SDL_TRUE);
+#endif
+}
+
+void ApplyWindowScale()
+{
+#if RETRO_USING_SDL2
+    if (!Engine.window || Engine.isFullScreen)
+        return;
+    if (Engine.windowScale < 1)
+        Engine.windowScale = 1;
+    if (Engine.windowScale > 6)
+        Engine.windowScale = 6;
+    SDL_SetWindowSize(Engine.window, SCREEN_XSIZE_CONFIG * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale);
+    SDL_SetWindowPosition(Engine.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    SetScreenDimensions(SCREEN_XSIZE, SCREEN_YSIZE, SCREEN_XSIZE * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale);
+#endif
 }
 
 void GenerateBlendLookupTable()
