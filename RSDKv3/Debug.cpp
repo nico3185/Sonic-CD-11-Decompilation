@@ -173,7 +173,7 @@ static void BuildSettingsMenu(int initialSelection)
         FormatSettingRow(r, buffer);
         AddTextMenuEntry(&gameMenu[1], buffer);
     }
-    gameMenu[1].alignment        = 1;
+    gameMenu[1].alignment        = 0;
     gameMenu[1].selectionCount   = 1;
     gameMenu[1].selection1       = initialSelection;
     gameMenu[1].visibleRowCount  = 0;
@@ -371,7 +371,7 @@ void ProcessStageSelect()
             if (gameMenu[0].selection2 < 9)
                 gameMenu[0].selection2 = count;
 
-            DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 72);
+            DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 56);
             if (keyPress.start || keyPress.A) {
                 if (gameMenu[0].selection2 == 9) {
                     ClearGraphicsData();
@@ -807,8 +807,8 @@ void ProcessStageSelect()
                 RefreshSettingsRow(gameMenu[1].selection1);
             }
 
-            DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 40);
-            DrawTextMenu(&gameMenu[1], SCREEN_CENTERX - 96, 72);
+            DrawTextMenu(&gameMenu[0], SCREEN_CENTERX, 32);
+            DrawTextMenu(&gameMenu[1], SCREEN_CENTERX - 100, 64);
 
             if (keyPress.B) {
                 if (settingsDirty)
