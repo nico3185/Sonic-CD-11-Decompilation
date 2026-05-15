@@ -81,8 +81,14 @@ for src in "${SRCS_MM[@]}"; do
 done
 
 echo "==> linking ${OUT}"
+# Add LC_RPATHs so the dynamic loader finds SDL2/Vorbis/Ogg/Theora at
+# runtime when the dylib is loaded from inside another .app bundle.
+# Convention: dylib lives at <Bundle>/Contents/Resources/Engines/, frameworks
+# at <Bundle>/Contents/Frameworks/ (= ../../Frameworks from dylib).
 clang++ -dynamiclib -target arm64-apple-macos10.15 \
     -install_name "@rpath/libRSDKv3.dylib" \
+    -Wl,-rpath,@loader_path/../../Frameworks \
+    -Wl,-rpath,@loader_path \
     -o "${OUT}" \
     "${OBJS[@]}" \
     "${FRAMEWORKS[@]}"
