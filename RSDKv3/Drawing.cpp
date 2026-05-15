@@ -180,10 +180,6 @@ int InitRenderDevice()
         return 0;
     }
 
-#if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
-    RetroEngine_NotifyWindowReady(Engine.window);
-#endif
-
 #if !RETRO_USING_OPENGL
     if (!Engine.renderer) {
         PrintLog("ERROR: failed to create renderer!");
@@ -220,6 +216,13 @@ int InitRenderDevice()
     }
 
     SDL_SetWindowPosition(Engine.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+
+#if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
+    // Notify the host AFTER the engine is done positioning/sizing the
+    // window — the launcher's setFrame would otherwise be undone by the
+    // SDL_SetWindowPosition above.
+    RetroEngine_NotifyWindowReady(Engine.window);
+#endif
 
     SDL_DisplayMode disp;
     int winID = SDL_GetWindowDisplayIndex(Engine.window);
