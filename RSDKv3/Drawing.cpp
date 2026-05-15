@@ -152,8 +152,20 @@ int InitRenderDevice()
     viewOffsetX    = 0;
     viewOffsetY    = 0;
 
+#if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
+    {
+        extern void *gRetroEngineHostWindow;
+        if (gRetroEngineHostWindow)
+            Engine.window = SDL_CreateWindowFrom(gRetroEngineHostWindow);
+        else
+            Engine.window = SDL_CreateWindow(gameTitle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                             SCREEN_XSIZE * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale,
+                                             SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | flags);
+    }
+#else
     Engine.window = SDL_CreateWindow(gameTitle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SCREEN_XSIZE * Engine.windowScale,
                                      SCREEN_YSIZE * Engine.windowScale, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | flags);
+#endif
 #if !RETRO_USING_OPENGL
     Engine.renderer = SDL_CreateRenderer(Engine.window, -1, SDL_RENDERER_ACCELERATED);
 #endif
