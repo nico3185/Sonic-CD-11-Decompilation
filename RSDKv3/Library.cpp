@@ -10,6 +10,10 @@
 #if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
 
 #include <string.h>
+#include <SDL_syswm.h>
+
+typedef void (*RetroEngineWindowReadyFn)(void *nsWindowPtr);
+extern "C" RetroEngineWindowReadyFn gRetroEngineWindowReadyCallback = nullptr;
 
 extern "C" char gRetroEngineResourcesPathOverride[1024];
 
@@ -57,6 +61,21 @@ int RetroEngine_RunInWindow(const char *dataDir, void *hostNSWindow)
 {
     RetroEngine_SetHostWindow(hostNSWindow);
     return RetroEngine_Run(dataDir);
+}
+
+void RetroEngine_SetWindowReadyCallback(RetroEngineWindowReadyFn cb)
+{
+    gRetroEngineWindowReadyCallback = cb;
+}
+
+void RetroEngine_NotifyWindowReady(SDL_Window *window)
+{
+    if (!gRetroEngineWindowReadyCallback || !window) return;
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_COCOA) {
+        gRetroEngineWindowReadyCallback((void *)info.info.cocoa.window);
+    }
 }
 
 } // extern "C"

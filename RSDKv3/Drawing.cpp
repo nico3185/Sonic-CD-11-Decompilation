@@ -1,5 +1,9 @@
 #include "RetroEngine.hpp"
 
+#if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
+extern "C" void RetroEngine_NotifyWindowReady(SDL_Window *window);
+#endif
+
 // Workaround for a "bug" in Linux with AMD cards where the presented buffer
 // isn't cleared and displays corrupted memory in the letter/pillar boxes.
 //
@@ -175,6 +179,10 @@ int InitRenderDevice()
         Engine.gameMode = ENGINE_EXITGAME;
         return 0;
     }
+
+#if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
+    RetroEngine_NotifyWindowReady(Engine.window);
+#endif
 
 #if !RETRO_USING_OPENGL
     if (!Engine.renderer) {
