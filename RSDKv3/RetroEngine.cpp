@@ -201,6 +201,18 @@ bool ProcessEvents()
                         break;
 
                     case SDLK_F4:
+#if RETRO_PLATFORM == RETRO_OSX
+                        // When embedded in the Sonic Genesis launcher, the
+                        // SDL window is a child of the launcher's window
+                        // and AppKit can't take it fullscreen independently
+                        // of the parent — that crashes the GL context.
+                        // Ignore F4 in embedded mode; the launcher manages
+                        // window sizing for us.
+                        {
+                            extern void (*gRetroEngineWindowReadyCallback)(void *);
+                            if (gRetroEngineWindowReadyCallback) break;
+                        }
+#endif
                         Engine.isFullScreen ^= 1;
                         SetFullScreen(Engine.isFullScreen);
                         break;
