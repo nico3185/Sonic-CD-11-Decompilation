@@ -68,6 +68,12 @@ void RetroEngine_SetWindowReadyCallback(RetroEngineWindowReadyFn cb)
     gRetroEngineWindowReadyCallback = cb;
 }
 
+void RetroEngine_ToggleFullscreen()
+{
+    Engine.isFullScreen ^= 1;
+    SetFullScreen(Engine.isFullScreen);
+}
+
 void RetroEngine_NotifyWindowReady(SDL_Window *window)
 {
     if (!gRetroEngineWindowReadyCallback || !window) return;
