@@ -1,7 +1,15 @@
 #include "RetroEngine.hpp"
 
 #if !RETRO_USE_ORIGINAL_CODE && RETRO_PLATFORM == RETRO_OSX
-extern "C" void RetroEngine_NotifyWindowReady(SDL_Window *window);
+// Library.cpp provides the strong definitions of these symbols when the
+// engine is built as libRSDKv3.dylib (the launcher's in-process host
+// path). In the standalone .app build, Library.cpp isn't in the Xcode
+// target — these weak fallbacks let the rest of the engine link cleanly
+// with no-op behavior. The strong defs in Library.cpp win in the dylib
+// build via standard Mach-O weak symbol resolution.
+extern "C" __attribute__((weak)) void *gRetroEngineHostWindow = nullptr;
+extern "C" __attribute__((weak)) void (*gRetroEngineWindowReadyCallback)(void *) = nullptr;
+extern "C" __attribute__((weak)) void RetroEngine_NotifyWindowReady(SDL_Window *window) { (void)window; }
 #endif
 
 // Workaround for a "bug" in Linux with AMD cards where the presented buffer
@@ -1114,25 +1122,14 @@ void SetFullScreen(bool fs)
         SDL_GetRendererOutputSize(Engine.renderer, &winW, &winH);
 #endif
 
-        scaleH       = winH / (float)SCREEN_YSIZE;
-
-        width        = scaleH * (float)SCREEN_XSIZE;
-        height       = winH;
-
-        if (width > winW) {
-            width = winW;
-
-            float scaleW = winW / (float)SCREEN_XSIZE;
-            height = scaleW * (float)SCREEN_YSIZE;
-
-            viewOffsetX = 0;
-            viewOffsetY = abs(winH - height) / 2;
-        }
-        else {
-            viewOffsetX = abs(winW - width) / 2;
-            viewOffsetY = 0;
-        }
-
+        // Fill the entire screen — stretch the 320:240 framebuffer over
+        // the display instead of pillar/letterboxing. Slight pixel
+        // distortion is preferred over visible black bars per user
+        // request.
+        width       = winW;
+        height      = winH;
+        viewOffsetX = 0;
+        viewOffsetY = 0;
 #else
         viewOffsetX = 0;
         viewOffsetY = 0;
